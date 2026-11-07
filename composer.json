@@ -1,11 +1,16 @@
 {
     "name": "luc-nham/lunar-calendar",
-    "description": "Thư viện PHP Âm lịch Việt Nam",
+    "description": "Thư viện PHP Âm lịch Việt Nam (và lịch âm dương Trung Hoa), tính theo thuật toán thiên văn Meeus/VSOP87",
     "type": "library",
+    "keywords": ["lunar", "calendar", "am lich", "vietnamese", "chinese", "solar term", "can chi", "vsop87", "meeus"],
+    "license": "MIT",
     "require": {
         "php": ">=8.2"
     },
-    "license": "MIT",
+    "require-dev": {
+        "phpunit/phpunit": "^11.3",
+        "phpstan/phpstan": "^2.0"
+    },
     "autoload": {
         "psr-4": {
             "LucNham\\LunarCalendar\\": "src/"
@@ -23,11 +28,10 @@
         }
     ],
     "scripts": {
-        "test": "php ./vendor/bin/phpunit",
-        "test:coverage": "php -d xdebug.mode=coverage ./vendor/bin/phpunit --coverage-html coverage"
-
+        "test": "phpunit",
+        "analyse": "phpstan analyse"
     },
-    "require-dev": {
-        "phpunit/phpunit": "^11.3"
+    "config": {
+        "sort-packages": true
     }
 }

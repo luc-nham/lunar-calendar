@@ -2,6 +2,23 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## [4.0.0] - Unreleased
+### Changed
+- Viết lại toàn bộ. API mới gọn hơn: `LunarDate`, `LunarYear`, `LunarMonth`, `CalendarZone`, `Sexagenary`,
+  enum `Stem`, `Branch`, `SolarTerm`. Xem [UPGRADE-4.0.md](./UPGRADE-4.0.md).
+- Thiên văn: Mặt Trời theo VSOP87D (Meeus Appendix III) + chương động IAU 1980 + quang sai;
+  Trăng mới theo Meeus ch. 49 đầy đủ; ΔT theo Espenak–Meeus 2006. Sai lệch so với JPL DE421 dưới 30 giây.
+- Tháng nhuận xác định theo quy tắc Đông chí/trung khí thay cho chu kỳ Metonic.
+- Lịch tính theo `CalendarZone` (mặc định Việt Nam UTC+7), không phụ thuộc múi giờ máy chủ.
+- Kết quả được cache theo năm.
+
+### Fixed
+- Timestamp lệch 1 giây; offset `+05:30` hiển thị sai; formatter thay thế chồng ký tự;
+  `g` trả về 0 lúc nửa đêm; ngày âm không tồn tại không báo lỗi.
+
+### Removed
+- `Converters`, `Resolvers`, `Attributes`, `Terms`, `Contracts`, `SolarTermDuration`, các lớp `Vn*Identifier`.
+
 ## [3.2.3] - 2025-01-11
 ### Fixed
 - Fix Lunar leap month getter logic
