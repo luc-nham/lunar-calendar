@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LucNham\LunarCalendar\Tests;
 
+use LucNham\LunarCalendar\Astronomy\JulianDay;
+use LucNham\LunarCalendar\Calendar\Engine;
 use LucNham\LunarCalendar\CalendarZone;
 use LucNham\LunarCalendar\Exceptions\InvalidLunarDateException;
 use LucNham\LunarCalendar\Exceptions\OutOfRangeException;
@@ -66,6 +68,24 @@ final class LunarYearTest extends TestCase
         // Tết Mậu Thân 1968: 29 January (UTC+7, North) vs 30 January (UTC+8, South).
         $this->assertSame('1968-01-29', LunarYear::of(1968, CalendarZone::vietnamHistorical())->months[0]->firstGregorianDate());
         $this->assertSame('1968-01-30', LunarYear::of(1968, CalendarZone::china())->months[0]->firstGregorianDate());
+        // Decision 121-CP took effect 1968-01-01, so month 11 of 1967 is still UTC+8 (1967-12-02).
+        $this->assertSame('1967-12-02', LunarYear::of(1967, CalendarZone::vietnamHistorical())->month(11)->firstGregorianDate());
+        $this->assertSame('1967-12-01', LunarYear::of(1967, CalendarZone::vietnam())->month(11)->firstGregorianDate());
+    }
+
+    public function testLocalJdnMatchesMidnightUtAcrossHistoricalTransition(): void
+    {
+        $engine = Engine::for(CalendarZone::vietnamHistorical());
+        $dec31 = JulianDay::fromDate(1967, 12, 31);
+        $jan01 = JulianDay::fromDate(1968, 1, 1);
+
+        // 1967-12-31 16:30 UTC is before 1968-01-01 00:00 +07:00 (17:00 UTC).
+        $beforeMidnight = JulianDay::fromUnix((int) gmmktime(16, 30, 0, 12, 31, 1967));
+        $atMidnight = JulianDay::fromUnix((int) gmmktime(17, 0, 0, 12, 31, 1967));
+
+        $this->assertLessThan($engine->midnightUt($jan01), $beforeMidnight);
+        $this->assertSame($dec31, $engine->localJdn($beforeMidnight));
+        $this->assertSame($jan01, $engine->localJdn($atMidnight));
     }
 
     public function testMonthLookup(): void

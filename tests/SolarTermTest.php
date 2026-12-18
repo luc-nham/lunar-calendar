@@ -6,6 +6,8 @@ namespace LucNham\LunarCalendar\Tests;
 
 use DateTimeZone;
 use LucNham\LunarCalendar\Enums\SolarTerm;
+use LucNham\LunarCalendar\Exceptions\InvalidFormatException;
+use LucNham\LunarCalendar\Exceptions\LunarCalendarException;
 use LucNham\LunarCalendar\LunarDate;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +18,9 @@ final class SolarTermTest extends TestCase
         $this->assertSame(315.0, SolarTerm::LapXuan->longitude());
         $this->assertSame('Lập xuân', SolarTerm::LapXuan->label());
         $this->assertSame('Start of Spring', SolarTerm::LapXuan->label('en'));
+        $this->assertSame('Start of Spring', SolarTerm::LapXuan->label('EN'));
         $this->assertSame('立春', SolarTerm::LapXuan->label('zh'));
+        $this->assertSame('立春', SolarTerm::LapXuan->label('ZH_CN'));
         $this->assertTrue(SolarTerm::DongChi->isPrincipal());
         $this->assertFalse(SolarTerm::LapXuan->isPrincipal());
         $this->assertSame(SolarTerm::XuanPhan, SolarTerm::KinhTrap->next());
@@ -63,12 +67,37 @@ final class SolarTermTest extends TestCase
 
     public function testTermsAreStableAcrossTheYear(): void
     {
-        $date = new \DateTimeImmutable('2024-01-01 00:00', new DateTimeZone('Asia/Ho_Chi_Minh'));
+        $date = new \DateTimeImmutable('2024-01-01 00:00', new DateTimeZone('+07:00'));
         for ($i = 0; $i < 366; $i++) {
             $moment = SolarTerm::at($date);
             $this->assertLessThanOrEqual($date, $moment->start);
             $this->assertGreaterThan($date, $moment->end());
             $date = $date->modify('+1 day');
+        }
+    }
+
+    public function testAtMatchesExactStartAndPreviousOneSecondBefore(): void
+    {
+        foreach ([2024, 2025, 2026] as $year) {
+            foreach (SolarTerm::forYear($year) as $moment) {
+                $atStart = SolarTerm::at($moment->start);
+                $this->assertSame($moment->term, $atStart->term, "{$year} {$moment->term->name}");
+                $this->assertEquals($moment->start, $atStart->start);
+                $this->assertGreaterThan($moment->start, $atStart->end());
+
+                $atBefore = SolarTerm::at($moment->start->modify('-1 second'));
+                $this->assertSame($moment->term->previous(), $atBefore->term, "{$year} before {$moment->term->name}");
+            }
+        }
+    }
+
+    public function testAtInvalidStringThrowsLibraryException(): void
+    {
+        try {
+            SolarTerm::at('not-a-date');
+            $this->fail('No exception thrown');
+        } catch (LunarCalendarException $e) {
+            $this->assertInstanceOf(InvalidFormatException::class, $e);
         }
     }
 }

@@ -93,4 +93,15 @@ final class AstronomyTest extends TestCase
 
         $this->assertEqualsWithDelta($expected->getTimestamp(), JulianDay::toUnix($jd), self::TOLERANCE);
     }
+
+    public function testTimeOfLongitudeInYearNearYearBoundary(): void
+    {
+        foreach ([2024, 2025] as $year) {
+            foreach ([279.0, 280.0, 281.0, 281.5, 282.0, 285.0] as $longitude) {
+                $jd = Sun::timeOfLongitudeInYear($longitude, $year);
+                $dt = new DateTimeImmutable('@' . JulianDay::toUnix($jd));
+                $this->assertSame((string) $year, $dt->format('Y'), "Longitude {$longitude} in {$year}");
+            }
+        }
+    }
 }

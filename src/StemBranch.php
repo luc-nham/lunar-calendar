@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace LucNham\LunarCalendar;
 
+use LucNham\LunarCalendar\Calendar\Labels;
 use LucNham\LunarCalendar\Enums\Branch;
 use LucNham\LunarCalendar\Enums\Stem;
+use LucNham\LunarCalendar\Exceptions\InvalidLunarDateException;
 
 /**
  * A pair of a Heavenly Stem and an Earthly Branch (can chi), e.g. "Giáp Thìn".
@@ -16,6 +18,13 @@ final class StemBranch implements \Stringable, \JsonSerializable
         public readonly Stem $stem,
         public readonly Branch $branch,
     ) {
+        if ($stem->value % 2 !== $branch->value % 2) {
+            throw new InvalidLunarDateException(sprintf(
+                'Invalid stem-branch pair "%s %s": stem and branch must have the same parity.',
+                $stem->label(),
+                $branch->label(),
+            ));
+        }
     }
 
     /**
@@ -28,7 +37,7 @@ final class StemBranch implements \Stringable, \JsonSerializable
 
     public function label(string $locale = 'vi'): string
     {
-        $separator = str_starts_with($locale, 'zh') ? '' : ' ';
+        $separator = Labels::baseLocale($locale) === 'zh' ? '' : ' ';
 
         return $this->stem->label($locale) . $separator . $this->branch->label($locale);
     }

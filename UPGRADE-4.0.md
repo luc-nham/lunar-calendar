@@ -4,8 +4,14 @@ Phiên bản 4 viết lại toàn bộ thư viện. API công khai thay đổi h
 
 ## Thay đổi về kết quả
 
-- **Lịch luôn tính theo `CalendarZone` (mặc định UTC+7)**, không còn phụ thuộc múi giờ đầu vào hay
-  `date_default_timezone_get()`. Ở v3, nếu máy chủ chạy UTC thì ngày Tết lệch ở khoảng 58/201 năm (1900–2100).
+- **Lịch luôn tính theo `CalendarZone` (mặc định `+07:00` cố định)**, không còn phụ thuộc múi giờ
+  đầu vào hay `date_default_timezone_get()` (và cũng không bị lệch bởi lịch sử DST/LMT của tzdata
+  IANA ở các năm cũ). Ở v3, nếu máy chủ chạy UTC thì ngày Tết lệch ở khoảng 58/201 năm (1900–2100).
+- **Can chi lúc 23:00–23:59 (giờ Dạ Tý):** Ở v3, từ 23:00 cả can chi ngày, tháng, năm đều nhảy sang
+  ngày hôm sau. Ở v4, can chi ngày/tháng/năm đổi đúng 00:00 (khớp lịch vạn niên, không nhảy năm mới
+  trước Giao thừa), chỉ can giờ từ 23:00 nối theo ngày hôm sau để giữ liền mạch 60 giờ.
+- **Tên tiếng Việt 24 tiết khí** viết thường chữ thứ hai theo chính tả tiếng Việt (`Lập xuân`,
+  `Đông chí` thay cho `Lập Xuân`, `Đông Chí` ở v3).
 - **Năm nhuận và tháng nhuận** được xác định theo Đông chí và trung khí, không còn đoán bằng
   `năm % 19`. Kết quả trùng v3 cho 1900–2100, trừ năm 1938 (v3: nhuận 7, v4: nhuận 8; dùng
   `CalendarZone::vietnamHistorical()` để có nhuận 7). Ngoài khoảng 1900–2100 (ví dụ 2147, 2148, 1718, 1719),
@@ -27,6 +33,8 @@ Phiên bản 4 viết lại toàn bộ thư viện. API công khai thay đổi h
 | `$lunar->jdn` | `$lunar->jdn()` (Julian Day Number nguyên của ngày dân dụng) |
 | `$lunar->toDateTimeString()` | `$lunar->toDateTime()` → `DateTimeImmutable` |
 | `$lunar->format('L')` (tháng có dấu +) | `$lunar->format('mL')` |
+| `$lunar->format('l')` (tháng không số 0, có +) | `$lunar->format('nL')` |
+| `$lunar->format('c')` (ISO âm lịch) | `$lunar->format('Y-mL-d\TH:i:sP')` |
 | `$lunar->format('k')` / `'K'` | `$lunar->format('L')` hoặc tự ghép chuỗi |
 | `new Sexagenary($lunar)` | `$lunar->sexagenary()` |
 | `$se->D`, `$se->d` (can, chi ngày) | `$s->day->stem`, `$s->day->branch` (enum `Stem`, `Branch`) |

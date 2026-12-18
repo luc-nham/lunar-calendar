@@ -6,6 +6,7 @@ namespace LucNham\LunarCalendar\Tests;
 
 use LucNham\LunarCalendar\Enums\Branch;
 use LucNham\LunarCalendar\Enums\Stem;
+use LucNham\LunarCalendar\Exceptions\InvalidLunarDateException;
 use LucNham\LunarCalendar\LunarDate;
 use LucNham\LunarCalendar\StemBranch;
 use PHPUnit\Framework\TestCase;
@@ -49,5 +50,23 @@ final class SexagenaryTest extends TestCase
         $this->assertSame(10, (new StemBranch(Stem::Giap, Branch::Tuat))->index());
         $this->assertSame(59, (new StemBranch(Stem::Quy, Branch::Hoi))->index());
         $this->assertSame(40, LunarDate::of(2024, 1, 1)->sexagenary()->year->index()); // Giáp Thìn
+    }
+
+    public function testCaseInsensitiveLocales(): void
+    {
+        $s = LunarDate::fromGregorian('2025-01-29 08:30')->sexagenary();
+
+        $this->assertSame('Hour Bing Chen, day Wu Xu, month Wu Yin, year Yi Si', $s->describe('EN'));
+        $this->assertSame('Hour Bing Chen, day Wu Xu, month Wu Yin, year Yi Si', $s->describe('en_US'));
+        $this->assertSame('乙巳年 戊寅月 戊戌日 丙辰时', $s->describe('ZH'));
+        $this->assertSame('乙巳年 戊寅月 戊戌日 丙辰时', $s->describe('ZH_CN'));
+        $this->assertSame('Yi Si', $s->year->label('EN-GB'));
+        $this->assertSame('乙巳', $s->year->label('ZH-TW'));
+    }
+
+    public function testInvalidStemBranchParityThrows(): void
+    {
+        $this->expectException(InvalidLunarDateException::class);
+        new StemBranch(Stem::Giap, Branch::Suu);
     }
 }

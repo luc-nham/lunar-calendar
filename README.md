@@ -44,7 +44,8 @@ LunarDate::now();                              // hôm nay, theo giờ Việt Na
 | `LunarDate::parse('01/06+/2025 09:00')` | Từ chuỗi âm lịch |
 
 `parse()` nhận `Y-m-d` hoặc `d/m/Y`, có thể kèm giờ `H:i` / `H:i:s`. Tháng nhuận đánh dấu bằng `+`
-sau tháng (`2025-06+-01`, `01/06+/2025`), hoặc `(+)` / `nhuận` ở bất kỳ đâu.
+sau tháng (`2025-06+-01`, `01/06+/2025`), hoặc `(+)` / `[+]` / `nhuận` / `(nhuận)` ở bất kỳ đâu
+(không phân biệt hoa thường).
 
 ## Đọc thông tin
 
@@ -114,7 +115,8 @@ $s->hour->branch === \LucNham\LunarCalendar\Enums\Branch::Thin;  // enum
 ```
 
 Quy ước: năm đổi lúc Tết, tháng đổi ở đầu tháng âm, ngày đổi lúc 0 giờ. Giờ Tý kéo dài 23:00–00:59,
-và từ 23:00 can giờ đã tính theo ngày hôm sau.
+và từ 23:00 can giờ đã tính theo ngày hôm sau (giữ ngày/tháng/năm đổi đúng 0 giờ theo lịch vạn niên,
+đồng thời mạch 60 can chi của giờ vẫn liền lạc qua nửa đêm).
 
 ## Tiết khí
 
@@ -137,13 +139,15 @@ Nhãn hỗ trợ `vi` (mặc định), `en`, `zh`: `SolarTerm::LapXuan->label('z
 ## Múi giờ và hệ lịch
 
 Một ngày âm lịch là **tên gọi của một ngày dương**: 29/01/2025 là mùng 1 Tết dù bạn đang ở đâu.
-Múi giờ chỉ dùng để đọc "bây giờ" và hiển thị giờ. Bản thân lịch luôn được tính theo
-`CalendarZone`, mặc định là Việt Nam (UTC+7), bất kể múi giờ của máy chủ.
+Múi giờ chỉ dùng để đọc "bây giờ", quy đổi thời điểm (khi truyền `$timezone` vào `fromGregorian()`)
+và hiển thị giờ. Bản thân lịch luôn được tính theo `CalendarZone`, mặc định là Việt Nam (`+07:00` cố
+định cho mọi năm), bất kể múi giờ của máy chủ.
 
 ```php
 use LucNham\LunarCalendar\CalendarZone;
 
 LunarDate::fromGregorian('2025-01-29 08:00', new DateTimeZone('America/Los_Angeles')); // vẫn 2025-01-01
+LunarDate::fromGregorian('2025-01-28T20:00:00Z', new DateTimeZone('+07:00'));           // 2025-01-01 (đổi sang 29/01 03:00 +07)
 
 LunarDate::fromGregorian('1985-01-21', zone: CalendarZone::china());  // 1984-12-01 (Tết TQ là 20/02/1985)
 CalendarZone::setDefault(CalendarZone::china());                       // đổi mặc định cho cả ứng dụng
@@ -151,10 +155,10 @@ CalendarZone::setDefault(CalendarZone::china());                       // đổi
 
 | Zone | Quy tắc |
 | --- | --- |
-| `CalendarZone::vietnam()` (mặc định) | UTC+7 cho mọi năm, giống lịch Việt Nam hiện hành |
-| `CalendarZone::vietnamHistorical()` | UTC+8 đến 07/08/1967, UTC+7 từ 08/08/1967 (QĐ 121-CP) |
-| `CalendarZone::china()` | UTC+8 |
-| `CalendarZone::fixed(32400)` | Một độ lệch UTC bất kỳ |
+| `CalendarZone::vietnam()` (mặc định) | `+07:00` cố định cho mọi năm, giống lịch Việt Nam hiện hành |
+| `CalendarZone::vietnamHistorical()` | Lịch Nhà nước/miền Bắc: `+08:00` đến 31/12/1967, `+07:00` từ 01/01/1968 (ngày QĐ 121-CP, ký 08/08/1967, có hiệu lực) |
+| `CalendarZone::china()` | `+08:00` cố định |
+| `CalendarZone::fixed(32400)` | Một độ lệch UTC cố định bất kỳ từ `-12:00` đến `+14:00` |
 
 ## Quy tắc lịch
 

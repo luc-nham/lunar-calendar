@@ -43,12 +43,21 @@ final class Labels
         ],
     ];
 
+    public static function baseLocale(string $locale): string
+    {
+        $normalized = strtolower($locale);
+        $sep = strcspn($normalized, '_-');
+
+        return $sep > 0 ? substr($normalized, 0, $sep) : 'vi';
+    }
+
     /**
      * @param array<string, list<string>> $table
      */
     public static function get(array $table, int $index, string $locale): string
     {
-        $list = $table[$locale] ?? $table[strtok($locale, '_-') ?: 'vi'] ?? $table['vi'];
+        $normalized = strtolower($locale);
+        $list = $table[$normalized] ?? $table[self::baseLocale($normalized)] ?? $table['vi'];
 
         return $list[$index];
     }

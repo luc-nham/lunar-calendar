@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LucNham\LunarCalendar;
 
+use LucNham\LunarCalendar\Calendar\Labels;
 use LucNham\LunarCalendar\Enums\Branch;
 use LucNham\LunarCalendar\Enums\Stem;
 
@@ -45,10 +46,11 @@ final class Sexagenary implements \JsonSerializable
      */
     public function describe(string $locale = 'vi'): string
     {
-        if (str_starts_with($locale, 'zh')) {
+        $base = Labels::baseLocale($locale);
+        if ($base === 'zh') {
             return sprintf('%s年 %s月 %s日 %s时', $this->year->label($locale), $this->month->label($locale), $this->day->label($locale), $this->hour->label($locale));
         }
-        if (str_starts_with($locale, 'en')) {
+        if ($base === 'en') {
             return sprintf('Hour %s, day %s, month %s, year %s', $this->hour->label($locale), $this->day->label($locale), $this->month->label($locale), $this->year->label($locale));
         }
 

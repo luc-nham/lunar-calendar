@@ -43,7 +43,15 @@ final class Engine
 
     public static function for(CalendarZone $zone): self
     {
-        return self::$instances[$zone->id()] ??= new self($zone);
+        $id = $zone->id();
+        if (isset(self::$instances[$id])) {
+            return self::$instances[$id];
+        }
+        if (count(self::$instances) >= 32) {
+            unset(self::$instances[array_key_first(self::$instances)]);
+        }
+
+        return self::$instances[$id] = new self($zone);
     }
 
     public function year(int $year): LunarYear
@@ -86,8 +94,8 @@ final class Engine
             $list[] = new LunarMonth($year, $number, $leap, $months[$i + 1][0] - $first, $first, $this->zone);
         }
 
-        if (count($this->years) > 256) {
-            $this->years = [];
+        if (count($this->years) >= 256) {
+            unset($this->years[array_key_first($this->years)]);
         }
 
         return $this->years[$year] = new LunarYear($year, $list, $this->zone);
@@ -101,9 +109,22 @@ final class Engine
     public function locate(int $jdn): array
     {
         [$gregorianYear] = JulianDay::toDate($jdn);
-        $year = $this->year($gregorianYear);
-        if ($jdn < $year->months[0]->firstJdn) {
-            $year = $this->year($gregorianYear - 1);
+        if ($gregorianYear === LunarYear::MAX + 1) {
+            $year = $this->year(LunarYear::MAX);
+            $last = $year->months[count($year->months) - 1];
+            if ($jdn >= $last->firstJdn + $last->days) {
+                throw new OutOfRangeException(sprintf(
+                    'Lunar year must be between %d and %d, %d given.',
+                    LunarYear::MIN,
+                    LunarYear::MAX,
+                    LunarYear::MAX + 1,
+                ));
+            }
+        } else {
+            $year = $this->year($gregorianYear);
+            if ($jdn < $year->months[0]->firstJdn) {
+                $year = $this->year($gregorianYear - 1);
+            }
         }
 
         foreach ($year->months as $month) {
@@ -157,8 +178,8 @@ final class Engine
         // End marker: month 11 of $year, which is also the first month of the next sui.
         $months[] = [$starts[$count], 11, false];
 
-        if (count($this->suis) > 256) {
-            $this->suis = [];
+        if (count($this->suis) >= 256) {
+            unset($this->suis[array_key_first($this->suis)]);
         }
 
         return $this->suis[$year] = $months;
@@ -170,7 +191,15 @@ final class Engine
     private function month11(int $year): int
     {
         $solstice = $this->localJdn(Sun::timeOfLongitudeInYear(270.0, $year));
-        return Moon::lunationAtOrBefore($this->midnightUt($solstice + 1) - 1e-9);
+        $k = Moon::lunationAtOrBefore($this->midnightUt($solstice + 1));
+        while ($this->localJdn(Moon::newMoon($k)) > $solstice) {
+            $k--;
+        }
+        while ($this->localJdn(Moon::newMoon($k + 1)) <= $solstice) {
+            $k++;
+        }
+
+        return $k;
     }
 
     /**
@@ -191,8 +220,16 @@ final class Engine
     public function localJdn(float $jd): int
     {
         $offset = $this->zone->offsetAt((int) floor($jd + 0.5));
+        $jdn = (int) floor($jd + 0.5 + $offset / 86400.0);
 
-        return (int) floor($jd + 0.5 + $offset / 86400.0);
+        while ($jd < $this->midnightUt($jdn)) {
+            $jdn--;
+        }
+        while ($jd >= $this->midnightUt($jdn + 1)) {
+            $jdn++;
+        }
+
+        return $jdn;
     }
 
     /**

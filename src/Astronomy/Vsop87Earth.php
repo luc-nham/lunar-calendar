@@ -7,7 +7,7 @@ namespace LucNham\LunarCalendar\Astronomy;
 /**
  * VSOP87D series for the Earth (heliocentric, ecliptic and equinox of date), truncated exactly as
  * in J. Meeus, "Astronomical Algorithms" (2nd ed.), Appendix III. Each term is [A, B, C] with
- * value = A * cos(B + C * tau), A in 1e-8 radians (L, B) or 1e-8 AU (R), tau in Julian millennia.
+ * value = A * cos(B + C * tau), A in 1e-8 radians (L) or 1e-8 AU (R), tau in Julian millennia.
  *
  * Generated from the original VSOP87 data (Bretagnon & Francou, 1988). Do not edit by hand.
  *
@@ -156,20 +156,6 @@ final class Vsop87Earth
         ],
         [
             [0.878, 3.14159265359, 0.0],
-        ],
-    ];
-
-    public const B = [
-        [
-            [279.62, 3.19870156017, 84334.66158130829],
-            [101.643, 5.42248619256, 5507.5532386674],
-            [80.445, 3.88013204458, 5223.6939198022],
-            [43.806, 3.70444689758, 2352.8661537718],
-            [31.933, 4.00026369781, 1577.3435424478],
-        ],
-        [
-            [9.03, 3.8972906189, 5507.5532386674],
-            [6.177, 1.73038850355, 5223.6939198022],
         ],
     ];
 

@@ -52,7 +52,7 @@ final class Sun
             // Meeus ch. 27: the Sun moves about 360 / 365.2422 degrees per day.
             $step = $diff * 365.2422 / 360.0;
             $jde += $step;
-            if (abs($step) < 1e-7) {
+            if (abs($step) < 1e-9) {
                 break;
             }
         }
@@ -70,9 +70,17 @@ final class Sun
         if ($days > 365.0) {
             $days -= 365.2422;
         }
-        $estimate = JulianDay::fromDate($year, 1, 1) - 0.5 + $days;
+        $yearStart = JulianDay::fromDate($year, 1, 1) - 0.5;
+        $nextYearStart = JulianDay::fromDate($year + 1, 1, 1) - 0.5;
+        $jd = self::timeOfLongitude($longitude, $yearStart + $days);
 
-        return self::timeOfLongitude($longitude, $estimate);
+        if ($jd < $yearStart) {
+            $jd = self::timeOfLongitude($longitude, $jd + 365.2422);
+        } elseif ($jd >= $nextYearStart) {
+            $jd = self::timeOfLongitude($longitude, $jd - 365.2422);
+        }
+
+        return $jd;
     }
 
     /**

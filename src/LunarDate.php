@@ -23,7 +23,7 @@ use LucNham\LunarCalendar\Exceptions\InvalidLunarDateException;
  *
  *     LunarDate::fromGregorian('2025-01-29')->format('d/m/Y');   // "01/01/2025"
  *     LunarDate::of(2025, 6, 1, leap: true)->toDateTime();       // 2025-07-25 00:00
- *     LunarDate::parse('15/08/2025')->sexagenary()->year;        // Ất Tỵ
+ *     LunarDate::parse('15/08/2025')->sexagenary()->year;        // Ất Tị
  */
 final class LunarDate implements \Stringable, \JsonSerializable
 {
@@ -51,8 +51,10 @@ final class LunarDate implements \Stringable, \JsonSerializable
 
     /**
      * From a Gregorian date: a DateTimeInterface, a string understood by DateTime, or a Unix
-     * timestamp. Strings and timestamps are read in $timezone, defaulting to the calendar zone's
-     * time zone (Asia/Ho_Chi_Minh for Vietnam).
+     * timestamp. When $timezone is given, the instant is converted to (or interpreted in) $timezone
+     * before reading its civil date. When omitted, DateTimeInterface and strings with an explicit
+     * offset keep their own time zone, and bare strings/timestamps default to the calendar zone's
+     * offset (+07:00 for Vietnam).
      */
     public static function fromGregorian(
         DateTimeInterface|string|int $date = 'now',
@@ -60,16 +62,18 @@ final class LunarDate implements \Stringable, \JsonSerializable
         ?CalendarZone $zone = null,
     ): self {
         $zone ??= CalendarZone::default();
-        $timezone ??= $zone->timezone();
 
         try {
             $dt = match (true) {
-                $date instanceof DateTimeInterface => DateTimeImmutable::createFromInterface($date),
-                is_int($date) => (new DateTimeImmutable('@' . $date))->setTimezone($timezone),
-                default => new DateTimeImmutable($date, $timezone),
+                $date instanceof DateTimeInterface => $timezone !== null
+                    ? DateTimeImmutable::createFromInterface($date)->setTimezone($timezone)
+                    : DateTimeImmutable::createFromInterface($date),
+                is_int($date) => self::dateTimeFromTimestamp($date, $timezone, $zone),
+                default => self::dateTimeFromString($date, $timezone, $zone),
             };
         } catch (\Exception $e) {
-            throw new InvalidFormatException("Invalid Gregorian date: \"{$date}\".", 0, $e);
+            $repr = $date instanceof DateTimeInterface ? $date->format(DATE_ATOM) : (string) $date;
+            throw new InvalidFormatException("Invalid Gregorian date: \"{$repr}\".", 0, $e);
         }
 
         $jdn = JulianDay::fromDate((int) $dt->format('Y'), (int) $dt->format('n'), (int) $dt->format('j'));
@@ -114,8 +118,9 @@ final class LunarDate implements \Stringable, \JsonSerializable
             throw new InvalidLunarDateException(sprintf('Invalid time %02d:%02d:%02d.', $hour, $minute, $second));
         }
 
-        [$y, $m, $d] = JulianDay::toDate($lunarMonth->firstJdn + $day - 1);
-        $dt = (new DateTimeImmutable('now', $timezone ?? $zone->timezone()))
+        $jdn = $lunarMonth->firstJdn + $day - 1;
+        [$y, $m, $d] = JulianDay::toDate($jdn);
+        $dt = (new DateTimeImmutable('now', $timezone ?? $zone->timezone($jdn)))
             ->setDate($y, $m, $d)
             ->setTime($hour, $minute, $second);
 
@@ -127,20 +132,26 @@ final class LunarDate implements \Stringable, \JsonSerializable
      *
      *   "2025-06-01", "2025-06+-01" (leap month 6), "01/06/2025", "01/06+/2025",
      *   optionally followed by a time "10:30" or "10:30:15".
-     *   "(+)" or " nhuận" anywhere also marks the month as leap.
+     *   "(+)", "[+]", "(nhuận)" or "nhuận" anywhere also marks the month as leap.
      */
     public static function parse(string $value, ?DateTimeZone $timezone = null, ?CalendarZone $zone = null): self
     {
         $text = trim($value);
-        $leap = false;
-        foreach (['(+)', '[+]', 'nhuận', 'nhuan'] as $marker) {
-            if (stripos($text, $marker) !== false) {
-                $leap = true;
-                $text = trim(str_ireplace($marker, '', $text));
-            }
+        $count = 0;
+        $cleaned = preg_replace(
+            '/\(\+\)|\[\+\]|\(\s*(?:nhuận|nhuan)\s*\)|(?<!\p{L})(?:nhuận|nhuan)(?!\p{L})/ui',
+            ' ',
+            $text,
+            -1,
+            $count,
+        );
+        $leap = $count > 0;
+        if ($leap) {
+            $text = trim((string) preg_replace('/\s+/', ' ', (string) $cleaned));
+            $text = (string) preg_replace('/\s*([\/-])\s*/', '$1', $text);
         }
 
-        $time = '(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?';
+        $time = '(?:(?:\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?)?';
         if (preg_match('/^(-?\d{1,4})-(\d{1,2})(\+?)-(\d{1,2})' . $time . '$/', $text, $m)) {
             [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[4]];
             $leap = $leap || $m[3] === '+';
@@ -344,16 +355,44 @@ final class LunarDate implements \Stringable, \JsonSerializable
 
     private function withMonth(LunarMonth $month): self
     {
-        return self::of(
-            $month->year,
-            $month->number,
-            min($this->day, $month->days),
-            $month->isLeap,
-            $this->hour,
-            $this->minute,
-            $this->second,
-            $this->dateTime->getTimezone(),
-            $month->zone,
-        );
+        $day = min($this->day, $month->days);
+        [$y, $m, $d] = JulianDay::toDate($month->firstJdn + $day - 1);
+
+        return new self($month, $day, $this->dateTime->setDate($y, $m, $d));
+    }
+
+    private static function dateTimeFromTimestamp(
+        int $timestamp,
+        ?DateTimeZone $timezone,
+        CalendarZone $zone,
+    ): DateTimeImmutable {
+        $tz = $timezone ?? $zone->timezone(Engine::for($zone)->localJdn(JulianDay::fromUnix($timestamp)));
+
+        return (new DateTimeImmutable('@' . $timestamp))->setTimezone($tz);
+    }
+
+    private static function dateTimeFromString(
+        string $date,
+        ?DateTimeZone $timezone,
+        CalendarZone $zone,
+    ): DateTimeImmutable {
+        if ($timezone !== null) {
+            return (new DateTimeImmutable($date, $timezone))->setTimezone($timezone);
+        }
+
+        $fallbackTz = $zone->timezone();
+        $dt = new DateTimeImmutable($date, $fallbackTz);
+        if ($zone->hasVariableOffset() && $dt->getTimezone()->getName() === $fallbackTz->getName()) {
+            $jdn = JulianDay::fromDate((int) $dt->format('Y'), (int) $dt->format('n'), (int) $dt->format('j'));
+            $dateTz = $zone->timezone($jdn);
+            if ($dateTz->getName() !== $fallbackTz->getName()) {
+                $probe = new DateTimeImmutable($date, new DateTimeZone('UTC'));
+                if ($probe->getTimezone()->getName() === 'UTC') {
+                    return new DateTimeImmutable($date, $dateTz);
+                }
+            }
+        }
+
+        return $dt;
     }
 }

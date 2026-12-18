@@ -11,6 +11,7 @@ use LucNham\LunarCalendar\Astronomy\JulianDay;
 use LucNham\LunarCalendar\Astronomy\Sun;
 use LucNham\LunarCalendar\Calendar\Labels;
 use LucNham\LunarCalendar\CalendarZone;
+use LucNham\LunarCalendar\Exceptions\InvalidFormatException;
 use LucNham\LunarCalendar\LunarDate;
 use LucNham\LunarCalendar\SolarTermMoment;
 
@@ -96,25 +97,43 @@ enum SolarTerm: int
         DateTimeInterface|LunarDate|string|int $when = 'now',
         ?DateTimeZone $timezone = null,
     ): SolarTermMoment {
-        $instant = match (true) {
-            $when instanceof LunarDate => $when->toDateTime(),
-            $when instanceof DateTimeInterface => $when,
-            is_int($when) => (new DateTimeImmutable('@' . $when))
-                ->setTimezone($timezone ?? CalendarZone::default()->timezone()),
-            default => new DateTimeImmutable($when, $timezone ?? CalendarZone::default()->timezone()),
-        };
+        try {
+            $instant = match (true) {
+                $when instanceof LunarDate => $when->toDateTime(),
+                $when instanceof DateTimeInterface => $when,
+                is_int($when) => (new DateTimeImmutable('@' . $when))
+                    ->setTimezone($timezone ?? CalendarZone::default()->timezone()),
+                default => new DateTimeImmutable($when, $timezone ?? CalendarZone::default()->timezone()),
+            };
+        } catch (\Exception $e) {
+            throw new InvalidFormatException("Invalid date: \"{$when}\".", 0, $e);
+        }
         $timezone ??= $instant->getTimezone();
 
-        $jd = JulianDay::fromUnix($instant->getTimestamp());
-        $term = self::fromLongitude(Sun::apparentLongitudeUt($jd));
-        $behind = Sun::normalize(Sun::apparentLongitudeUt($jd) - $term->longitude());
+        $ts = $instant->getTimestamp();
+        $jd = JulianDay::fromUnix($ts);
+        $longitude = Sun::apparentLongitudeUt($jd);
+        $term = self::fromLongitude($longitude);
+        $behind = Sun::normalize($longitude - $term->longitude());
         $start = Sun::timeOfLongitude($term->longitude(), $jd - $behind / 0.9856);
-        if ($start > $jd) { // numerical edge exactly at the boundary
+        $startTs = JulianDay::toUnix($start);
+
+        if ($startTs > $ts) {
             $term = $term->previous();
-            $start = Sun::timeOfLongitude($term->longitude(), $jd - 15.0);
+            $startTs = JulianDay::toUnix(Sun::timeOfLongitude($term->longitude(), $jd - 15.0));
+        } else {
+            $next = $term->next();
+            $ahead = Sun::normalize($next->longitude() - $longitude);
+            if ($ahead < 0.01) {
+                $nextStartTs = JulianDay::toUnix(Sun::timeOfLongitude($next->longitude(), $jd + $ahead / 0.9856));
+                if ($nextStartTs <= $ts) {
+                    $term = $next;
+                    $startTs = $nextStartTs;
+                }
+            }
         }
 
-        return new SolarTermMoment($term, self::toDateTime($start, $timezone));
+        return new SolarTermMoment($term, (new DateTimeImmutable('@' . $startTs))->setTimezone($timezone));
     }
 
     /**
