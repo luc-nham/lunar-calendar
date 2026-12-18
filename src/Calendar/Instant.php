@@ -29,15 +29,18 @@ final class Instant
     ): DateTimeImmutable {
         $fallback = $timezone ?? CalendarZone::default()->timezone();
 
-        try {
-            $dt = match (true) {
-                $when instanceof LunarDate => $when->toDateTime(),
-                $when instanceof DateTimeInterface => DateTimeImmutable::createFromInterface($when),
-                is_int($when) => (new DateTimeImmutable('@' . $when))->setTimezone($fallback),
-                default => new DateTimeImmutable($when, $fallback),
-            };
-        } catch (\Exception $e) {
-            throw new InvalidFormatException("Invalid date: \"{$when}\".", 0, $e);
+        if ($when instanceof LunarDate) {
+            $dt = $when->toDateTime();
+        } elseif ($when instanceof DateTimeInterface) {
+            $dt = DateTimeImmutable::createFromInterface($when);
+        } elseif (is_int($when)) {
+            $dt = (new DateTimeImmutable('@' . $when))->setTimezone($fallback);
+        } else {
+            try {
+                $dt = new DateTimeImmutable($when, $fallback);
+            } catch (\Exception $e) {
+                throw new InvalidFormatException("Invalid date: \"{$when}\".", 0, $e);
+            }
         }
 
         return $timezone !== null ? $dt->setTimezone($timezone) : $dt;
