@@ -2,7 +2,7 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## [4.1.0] - Unreleased
+## [4.1.0] - 2026-12-18
 ### Added
 - `SolarTermDate`: lịch tiết khí (can chi theo tiết) cho Tứ trụ, Lục Nhâm. Năm đổi ở Lập xuân, tháng đổi
   ở mỗi tiết (tháng 1 Dần … tháng 12 Sửu), can chi năm/tháng/ngày/giờ, tiết của tháng, trung khí gần nhất,
