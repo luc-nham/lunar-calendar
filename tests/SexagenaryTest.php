@@ -1,133 +1,72 @@
 <?php
 
-namespace LucNham\LunarCalenda\Tests;
+declare(strict_types=1);
 
-use LucNham\LunarCalendar\Attributes\SexagenaryTermAttribute;
-use LucNham\LunarCalendar\Converters\GregorianToJd;
-use LucNham\LunarCalendar\Converters\JdToGregorian;
-use LucNham\LunarCalendar\Converters\JdToLs;
-use LucNham\LunarCalendar\Converters\JdToLunarDateTime;
-use LucNham\LunarCalendar\Converters\JdToLunarNewMoon;
-use LucNham\LunarCalendar\Converters\JdToMidnightJd;
-use LucNham\LunarCalendar\Converters\JdToTime;
-use LucNham\LunarCalendar\Converters\LunarDateTimeToJd;
-use LucNham\LunarCalendar\Converters\LunarFirstNewMoonToLunarLeapNewMoon;
-use LucNham\LunarCalendar\Converters\LunarGuaranteedToSexagenary;
-use LucNham\LunarCalendar\Converters\LunarStringToLunarGuaranteed;
-use LucNham\LunarCalendar\Converters\LunarUnsafeToLunarGuaranteed;
-use LucNham\LunarCalendar\Converters\NewMoonIterator;
-use LucNham\LunarCalendar\Converters\NewMoonToLunarFirstNewMoon;
-use LucNham\LunarCalendar\Formatters\LunarDateTimeDefaultFormatter;
-use LucNham\LunarCalendar\Formatters\SexagenaryDefaultFormatter;
-use LucNham\LunarCalendar\LunarDateTime;
-use LucNham\LunarCalendar\Resolvers\BranchTermResolver;
-use LucNham\LunarCalendar\Resolvers\StemTermResolver;
-use LucNham\LunarCalendar\Sexagenary;
-use LucNham\LunarCalendar\Terms\BranchIdentifier;
-use LucNham\LunarCalendar\Terms\DateTimeInterval;
-use LucNham\LunarCalendar\Terms\LunarDateTimeGuaranteed;
-use LucNham\LunarCalendar\Terms\LunarDateTimeInterval;
-use LucNham\LunarCalendar\Terms\LunarFirstNewMoonPhase;
-use LucNham\LunarCalendar\Terms\LunarLeapMonthNewMoonPhase;
-use LucNham\LunarCalendar\Terms\NewMoonPhase;
-use LucNham\LunarCalendar\Terms\SexagenaryIdentifier;
-use LucNham\LunarCalendar\Terms\SexagenaryMilestone;
-use LucNham\LunarCalendar\Terms\StemIdentifier;
-use LucNham\LunarCalendar\Terms\TimeInterval;
-use LucNham\LunarCalendar\Terms\VnBranchIdentifier;
-use LucNham\LunarCalendar\Terms\VnStemIdentifier;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\Depends;
-use PHPUnit\Framework\Attributes\UsesClass;
+namespace LucNham\LunarCalendar\Tests;
+
+use LucNham\LunarCalendar\Enums\Branch;
+use LucNham\LunarCalendar\Enums\Stem;
+use LucNham\LunarCalendar\Exceptions\InvalidLunarDateException;
+use LucNham\LunarCalendar\LunarDate;
+use LucNham\LunarCalendar\StemBranch;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(Sexagenary::class)]
-#[CoversClass(VnStemIdentifier::class)]
-#[CoversClass(VnBranchIdentifier::class)]
-#[UsesClass(SexagenaryDefaultFormatter::class)]
-#[UsesClass(LunarDateTime::class)]
-#[UsesClass(SexagenaryTermAttribute::class)]
-#[UsesClass(GregorianToJd::class)]
-#[UsesClass(JdToLunarDateTime::class)]
-#[UsesClass(JdToGregorian::class)]
-#[UsesClass(JdToLunarNewMoon::class)]
-#[UsesClass(JdToMidnightJd::class)]
-#[UsesClass(JdToTime::class)]
-#[UsesClass(LunarDateTimeToJd::class)]
-#[UsesClass(LunarFirstNewMoonToLunarLeapNewMoon::class)]
-#[UsesClass(LunarGuaranteedToSexagenary::class)]
-#[UsesClass(LunarStringToLunarGuaranteed::class)]
-#[UsesClass(LunarUnsafeToLunarGuaranteed::class)]
-#[UsesClass(NewMoonIterator::class)]
-#[UsesClass(LunarFirstNewMoonToLunarLeapNewMoon::class)]
-#[UsesClass(NewMoonToLunarFirstNewMoon::class)]
-#[UsesClass(LunarDateTimeDefaultFormatter::class)]
-#[UsesClass(BranchIdentifier::class)]
-#[UsesClass(StemIdentifier::class)]
-#[UsesClass(DateTimeInterval::class)]
-#[UsesClass(TimeInterval::class)]
-#[UsesClass(SexagenaryMilestone::class)]
-#[UsesClass(SexagenaryIdentifier::class)]
-#[UsesClass(LunarDateTimeGuaranteed::class)]
-#[UsesClass(LunarDateTimeInterval::class)]
-#[UsesClass(LunarFirstNewMoonPhase::class)]
-#[UsesClass(NewMoonPhase::class)]
-#[UsesClass(JdToLs::class)]
-#[UsesClass(LunarLeapMonthNewMoonPhase::class)]
-#[UsesClass(BranchTermResolver::class)]
-#[UsesClass(StemTermResolver::class)]
-class SexagenaryTest extends TestCase
+final class SexagenaryTest extends TestCase
 {
-    public function testMagicGet(): Sexagenary
+    public function testSameResultAsVersion3(): void
     {
-        $se = new Sexagenary(new LunarDateTime('2025-07-30 22:00 +07:00'));
+        $s = LunarDate::parse('2025-07-30 22:00')->sexagenary();
 
-        $this->assertEquals('quy', $se->D->key);
-        $this->assertEquals('ti', $se->d->key);
-
-        $this->assertEquals('giap', $se->M->key);
-        $this->assertEquals('than', $se->m->key);
-
-        $this->assertEquals('at', $se->Y->key);
-        $this->assertEquals('ti', $se->y->key);
-
-        $this->assertEquals('nham', $se->N->key);
-        $this->assertEquals('quy', $se->H->key);
-        $this->assertEquals('hoi', $se->h->key);
-
-        $this->assertEquals('giap', $se->W->key);
-        $this->assertEquals('than', $se->w->key);
-
-        return $se;
+        $this->assertSame('Ất Tị', $s->year->label());
+        $this->assertSame('Giáp Thân', $s->month->label());
+        $this->assertSame('Quý Tị', $s->day->label());
+        $this->assertSame('Quý Hợi', $s->hour->label());
     }
 
-    #[Depends('testMagicGet')]
-    public function testMagicGetException(Sexagenary $se)
+    public function testNewYear2025(): void
     {
-        $this->expectExceptionMessage("Target property 'bad_prop' dose not exists");
-        $se->bad_prop;
+        $s = LunarDate::fromGregorian('2025-01-29 08:30')->sexagenary();
+
+        $this->assertSame('Giờ Bính Thìn, ngày Mậu Tuất, tháng Mậu Dần, năm Ất Tị', $s->describe());
+        $this->assertSame('Hour Bing Chen, day Wu Xu, month Wu Yin, year Yi Si', $s->describe('en'));
+        $this->assertSame('乙巳年 戊寅月 戊戌日 丙辰时', $s->describe('zh'));
     }
 
-    #[Depends('testMagicGet')]
-    public function testFormat(Sexagenary $se)
+    public function testZiHourTakesTheNextDaysStem(): void
     {
-        $expected = 'D: Quy Ti, M: Giap Than, Y: At Ti, H: Quy Hoi, W: Giap Than';
-        $formatter = 'D: [D+], M: [M+], Y: [Y+], H: [H+], W: [W+]';
+        // 2025-01-29 is a Mậu day: its Tý hour is Nhâm Tý. 23:00 starts the Tý hour of Kỷ Hợi
+        // (2025-01-30), whose stem is Giáp; the day itself stays Mậu Tuất until midnight.
+        $before = LunarDate::fromGregorian('2025-01-29 00:30')->sexagenary();
+        $late = LunarDate::fromGregorian('2025-01-29 23:30')->sexagenary();
 
-        $this->assertEquals($expected, $se->format($formatter));
+        $this->assertSame('Nhâm Tý', $before->hour->label());
+        $this->assertSame('Giáp Tý', $late->hour->label());
+        $this->assertSame('Mậu Tuất', $late->day->label());
     }
 
-    public function testLocalization()
+    public function testCycleIndex(): void
     {
-        $se = new Sexagenary(
-            lunar: new LunarDateTime('2025-07-30 22:00 +07:00'),
-            stemIdetifier: VnStemIdentifier::class,
-            branchIdentifier: VnBranchIdentifier::class
-        );
+        $this->assertSame(0, (new StemBranch(Stem::Giap, Branch::Ty))->index());
+        $this->assertSame(10, (new StemBranch(Stem::Giap, Branch::Tuat))->index());
+        $this->assertSame(59, (new StemBranch(Stem::Quy, Branch::Hoi))->index());
+        $this->assertSame(40, LunarDate::of(2024, 1, 1)->sexagenary()->year->index()); // Giáp Thìn
+    }
 
-        $expected = 'Ngày Quý Tị, tháng Giáp Thân, năm Ất Tị, giờ Quý Hợi';
-        $formatter = 'Ngày [D+], tháng [M+], năm [Y+], giờ [H+]';
+    public function testCaseInsensitiveLocales(): void
+    {
+        $s = LunarDate::fromGregorian('2025-01-29 08:30')->sexagenary();
 
-        $this->assertEquals($expected, $se->format($formatter));
+        $this->assertSame('Hour Bing Chen, day Wu Xu, month Wu Yin, year Yi Si', $s->describe('EN'));
+        $this->assertSame('Hour Bing Chen, day Wu Xu, month Wu Yin, year Yi Si', $s->describe('en_US'));
+        $this->assertSame('乙巳年 戊寅月 戊戌日 丙辰时', $s->describe('ZH'));
+        $this->assertSame('乙巳年 戊寅月 戊戌日 丙辰时', $s->describe('ZH_CN'));
+        $this->assertSame('Yi Si', $s->year->label('EN-GB'));
+        $this->assertSame('乙巳', $s->year->label('ZH-TW'));
+    }
+
+    public function testInvalidStemBranchParityThrows(): void
+    {
+        $this->expectException(InvalidLunarDateException::class);
+        new StemBranch(Stem::Giap, Branch::Suu);
     }
 }

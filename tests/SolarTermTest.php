@@ -1,132 +1,103 @@
 <?php
 
+declare(strict_types=1);
+
 namespace LucNham\LunarCalendar\Tests;
 
-use DateTime;
-use LucNham\LunarCalendar\Attributes\SolarTermAttribute;
-use LucNham\LunarCalendar\Contracts\SolarTermInterface;
-use LucNham\LunarCalendar\Contracts\SolarTermNavigable;
-use LucNham\LunarCalendar\Converters\JdToLs;
-use LucNham\LunarCalendar\Converters\JdToUnix;
-use LucNham\LunarCalendar\Converters\UnixToJd;
-use LucNham\LunarCalendar\Resolvers\SolarTermResolver;
-use LucNham\LunarCalendar\SolarTerm;
-use LucNham\LunarCalendar\Terms\SolarTermIdentifier;
-use LucNham\LunarCalendar\Terms\VnSolarTermIdentifier;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\UsesClass;
+use DateTimeZone;
+use LucNham\LunarCalendar\Enums\SolarTerm;
+use LucNham\LunarCalendar\Exceptions\InvalidFormatException;
+use LucNham\LunarCalendar\Exceptions\LunarCalendarException;
+use LucNham\LunarCalendar\LunarDate;
 use PHPUnit\Framework\TestCase;
-use TypeError;
 
-#[CoversClass(SolarTerm::class)]
-#[UsesClass(SolarTermAttribute::class)]
-#[UsesClass(SolarTermIdentifier::class)]
-#[UsesClass(JdToLs::class)]
-#[UsesClass(JdToUnix::class)]
-#[UsesClass(UnixToJd::class)]
-#[UsesClass(SolarTermResolver::class)]
-class SolarTermTest extends TestCase
+final class SolarTermTest extends TestCase
 {
-    public function testMagicGetter()
+    public function testEnum(): void
     {
-        $st = new SolarTerm();
-
-        $this->assertTrue(is_string($st->name));
-        $this->assertTrue(is_string($st->key));
-        $this->assertTrue(is_string($st->type));
-        $this->assertTrue(is_integer($st->position));
-        $this->assertTrue(is_float($st->ls));
-        $this->assertTrue(is_float($st->angle));
-
-        $this->expectExceptionMessage("Attribute 'bad_prop' does not exist");
-        $st->bad_prop;
+        $this->assertSame(315.0, SolarTerm::LapXuan->longitude());
+        $this->assertSame('Lập xuân', SolarTerm::LapXuan->label());
+        $this->assertSame('Start of Spring', SolarTerm::LapXuan->label('en'));
+        $this->assertSame('Start of Spring', SolarTerm::LapXuan->label('EN'));
+        $this->assertSame('立春', SolarTerm::LapXuan->label('zh'));
+        $this->assertSame('立春', SolarTerm::LapXuan->label('ZH_CN'));
+        $this->assertTrue(SolarTerm::DongChi->isPrincipal());
+        $this->assertFalse(SolarTerm::LapXuan->isPrincipal());
+        $this->assertSame(SolarTerm::XuanPhan, SolarTerm::KinhTrap->next());
+        $this->assertSame(SolarTerm::KinhTrap, SolarTerm::fromLongitude(359.9));
     }
 
-    public function testRosolveTermBadTarget()
+    public function testMomentInYear(): void
     {
-        $this->expectException(TypeError::class);
-        new SolarTerm(TestCase::class);
+        // March equinox 2025: 09:01 UTC.
+        $equinox = SolarTerm::XuanPhan->in(2025, new DateTimeZone('UTC'));
+        $this->assertSame('2025-03-20 09:01', $equinox->format('Y-m-d H:i'));
+        // Lập xuân 2026 in Vietnam: 4 February, 03:01.
+        $this->assertSame('2026-02-04 03:01', SolarTerm::LapXuan->in(2026)->format('Y-m-d H:i'));
     }
 
-    public function testBeginningPoint()
+    public function testForYear(): void
     {
-        $st1 = new SolarTerm(0);
-        $begin1 = $st1->getBeginTimestamp();
+        $terms = SolarTerm::forYear(2026);
 
-        $st2 = new SolarTerm($begin1);
-        $begin2 = $st2->getBeginTimestamp();
-
-        $this->assertEquals($begin1, $begin2);
-    }
-
-    public function testNextTerm()
-    {
-        $start = new SolarTerm(0);
-
-        for ($i = 1; $i <= 7; $i++) {
-            $next = $start->next();
-            $diff = ($next->getBeginTimestamp() - $start->getBeginTimestamp()) / 86400;
-
-            $this->assertTrue($diff >= 14 && $diff <= 17);
-
-            $start = $next;
+        $this->assertCount(24, $terms);
+        $this->assertSame(SolarTerm::TieuHan, $terms[0]->term);
+        $this->assertSame(SolarTerm::DongChi, $terms[23]->term);
+        for ($i = 1; $i < 24; $i++) {
+            $this->assertGreaterThan($terms[$i - 1]->start, $terms[$i]->start);
+            $this->assertSame('2026', $terms[$i]->start->format('Y'));
         }
     }
 
-    public function testPrevTerm()
+    public function testAt(): void
     {
-        $start = new SolarTerm();
+        $moment = SolarTerm::at('2025-11-07 12:00');
+        $this->assertSame(SolarTerm::LapDong, $moment->term);
+        $this->assertSame('2025-11-07', $moment->start->format('Y-m-d'));
+        $this->assertSame(SolarTerm::TieuTuyet, $moment->next()->term);
+        $this->assertSame(SolarTerm::SuongGiang, $moment->previous()->term);
+        $this->assertEquals($moment->next()->start, $moment->end());
 
-        for ($i = 1; $i <= 24; $i++) {
-            $prev = $start->previous();
-            $diff = ($start->getBeginTimestamp() - $prev->getBeginTimestamp()) / 86400;
+        $justBefore = SolarTerm::at($moment->start->modify('-1 second'));
+        $this->assertSame(SolarTerm::SuongGiang, $justBefore->term);
+        $this->assertSame(SolarTerm::LapDong, SolarTerm::at($moment->start)->term);
 
-            $this->assertTrue($diff >= 14 && $diff <= 17);
-            $start = $prev;
+        $this->assertSame(SolarTerm::LapXuan, LunarDate::fromGregorian('2025-02-10')->solarTerm()->term);
+    }
+
+    public function testTermsAreStableAcrossTheYear(): void
+    {
+        $date = new \DateTimeImmutable('2024-01-01 00:00', new DateTimeZone('+07:00'));
+        for ($i = 0; $i < 366; $i++) {
+            $moment = SolarTerm::at($date);
+            $this->assertLessThanOrEqual($date, $moment->start);
+            $this->assertGreaterThan($date, $moment->end());
+            $date = $date->modify('+1 day');
         }
     }
 
-    public function testStaticInstance()
+    public function testAtMatchesExactStartAndPreviousOneSecondBefore(): void
     {
-        $date = new DateTime();
-        $st1 = SolarTerm::now();
-        $st2 = SolarTerm::fromDate($date);
+        foreach ([2024, 2025, 2026] as $year) {
+            foreach (SolarTerm::forYear($year) as $moment) {
+                $atStart = SolarTerm::at($moment->start);
+                $this->assertSame($moment->term, $atStart->term, "{$year} {$moment->term->name}");
+                $this->assertEquals($moment->start, $atStart->start);
+                $this->assertGreaterThan($moment->start, $atStart->end());
 
-        $this->assertTrue($st1->getBeginTimestamp() === $st2->getBeginTimestamp());
+                $atBefore = SolarTerm::at($moment->start->modify('-1 second'));
+                $this->assertSame($moment->term->previous(), $atBefore->term, "{$year} before {$moment->term->name}");
+            }
+        }
     }
 
-    public function testLocalTerm()
+    public function testAtInvalidStringThrowsLibraryException(): void
     {
-        $date = new DateTime('2024-12-30');
-        $default = SolarTerm::fromDate($date);
-        $local = SolarTerm::fromDate(
-            date: $date,
-            target: VnSolarTermIdentifier::class
-        );
-
-        $this->assertEquals('Winter Solstice', $default->name);
-        $this->assertEquals('winter_solstice', $default->key);
-
-        $this->assertEquals('Đông Chí', $local->name);
-        $this->assertEquals('dong_chi', $local->key);
-    }
-
-    public function testGetTimestampAndAngle()
-    {
-        $solarTerm = SolarTerm::now();
-
-        $this->assertIsInt($solarTerm->getTimestamp());
-        $this->assertIsFloat($solarTerm->getAngle());
-    }
-
-    public function testPhpDocBlock()
-    {
-        /**
-         * @var SolarTermInterface&SolarTermNavigable
-         */
-        $st = new SolarTerm();
-        $st->next()->next();
-
-        $this->assertNotEmpty($st->key);
+        try {
+            SolarTerm::at('not-a-date');
+            $this->fail('No exception thrown');
+        } catch (LunarCalendarException $e) {
+            $this->assertInstanceOf(InvalidFormatException::class, $e);
+        }
     }
 }

@@ -1,117 +1,72 @@
 <?php
 
+declare(strict_types=1);
+
 namespace LucNham\LunarCalendar;
 
-use Exception;
-use LucNham\LunarCalendar\Contracts\LunarDateTime;
-use LucNham\LunarCalendar\Contracts\SexagenaryFormattable;
-use LucNham\LunarCalendar\Converters\LunarGuaranteedToSexagenary;
-use LucNham\LunarCalendar\Formatters\SexagenaryDefaultFormatter;
-use LucNham\LunarCalendar\Resolvers\BranchTermResolver;
-use LucNham\LunarCalendar\Resolvers\StemTermResolver;
-use LucNham\LunarCalendar\Terms\BranchIdentifier;
-use LucNham\LunarCalendar\Terms\SexagenaryIdentifier;
-use LucNham\LunarCalendar\Terms\SexagenaryMilestone;
-use LucNham\LunarCalendar\Terms\StemIdentifier;
+use LucNham\LunarCalendar\Calendar\Labels;
+use LucNham\LunarCalendar\Enums\Branch;
+use LucNham\LunarCalendar\Enums\Stem;
 
 /**
- * Lunar Sexagenary system
- * 
- * @property StemIdentifier $D      Stem of day
- * @property StemIdentifier $M      Stem of month
- * @property StemIdentifier $Y      Stem of year
- * @property StemIdentifier $H      Stem of hour
- * @property StemIdentifier $N      Stem of fisrt hour of day
- * @property StemIdentifier $W      Stem of week
- * @property BranchIdentifier $d    Branch of day
- * @property BranchIdentifier $m    Branch of month
- * @property BranchIdentifier $y    Branch of year
- * @property BranchIdentifier $h    Branch of current hour
- * @property BranchIdentifier $w    Branch of week
+ * Sexagenary (can chi) names of a lunar date's year, month, day and hour.
+ *
+ * Conventions: the year changes at Tết, the month at the start of the lunar month, the day at
+ * midnight. The hour of Tý runs 23:00-00:59; from 23:00 its stem already follows the next day.
  */
-class Sexagenary
+final class Sexagenary implements \JsonSerializable
 {
-    /**
-     * Store sexagenary terms corresponding to Lunar date time
-     *
-     * @var SexagenaryMilestone
-     */
-    private SexagenaryMilestone $terms;
-
-    /**
-     * Creat new Sexagenary system
-     *
-     * @param LunarDateTime $lunar              Lunar date time
-     * @param string $stemIdetifier             Stem identifier class, support to localization
-     * @param string $branchIdentifier          Branch identifier class, support to localization
-     * @param SexagenaryFormattable $formatter  Formatter
-     */
     public function __construct(
-        private LunarDateTime $lunar,
-        private string $stemIdetifier = StemIdentifier::class,
-        private string $branchIdentifier = BranchIdentifier::class,
-        private SexagenaryFormattable $formatter = new SexagenaryDefaultFormatter,
+        public readonly StemBranch $year,
+        public readonly StemBranch $month,
+        public readonly StemBranch $day,
+        public readonly StemBranch $hour,
     ) {
-        $this->terms = (new LunarGuaranteedToSexagenary(
-            lunar: $this->lunar->getGuaranteedLunarDateTime(),
-            offset: $this->lunar->getOffset(),
-            stemResolver: $this->createStemResolver(),
-            branchResolver: $this->createBranchResolver(),
-        ))->getOutput();
     }
 
     /**
-     * Create Stem terms resolver
-     *
-     * @return StemTermResolver
+     * @internal Use LunarDate::sexagenary()
      */
-    protected function createStemResolver(): StemTermResolver
+    public static function compute(int $year, int $month, int $jdn, int $hour): self
     {
-        $resolve = new StemTermResolver();
-        $resolve->setTargetTermClass($this->stemIdetifier);
+        $dayStem = $jdn + 9;
+        $hourBranch = intdiv($hour + 1, 2) % 12;
+        $ziDayStem = $hour >= 23 ? $dayStem + 1 : $dayStem;
 
-        return $resolve;
+        return new self(
+            new StemBranch(Stem::at($year + 6), Branch::at($year + 8)),
+            new StemBranch(Stem::at($year * 12 + $month + 3), Branch::at($month + 1)),
+            new StemBranch(Stem::at($dayStem), Branch::at($jdn + 1)),
+            new StemBranch(Stem::at(2 * $ziDayStem + $hourBranch), Branch::at($hourBranch)),
+        );
     }
 
     /**
-     * Create Branches terms resolver
-     *
-     * @return BranchTermResolver
+     * e.g. "Giờ Giáp Tý, ngày Ất Sửu, tháng Bính Dần, năm Giáp Thìn".
      */
-    protected function createBranchResolver(): BranchTermResolver
+    public function describe(string $locale = 'vi'): string
     {
-        $resolve = new BranchTermResolver();
-        $resolve->setTargetTermClass($this->branchIdentifier);
-
-        return $resolve;
-    }
-
-    /**
-     * Magic getter
-     *
-     * @param string $name
-     * @return SexagenaryIdentifier
-     */
-    public function __get(string $name): SexagenaryIdentifier
-    {
-        if (!property_exists($this->terms, $name)) {
-            throw new Exception("Target property '{$name}' dose not exists");
+        $base = Labels::baseLocale($locale);
+        if ($base === 'zh') {
+            return sprintf('%s年 %s月 %s日 %s时', $this->year->label($locale), $this->month->label($locale), $this->day->label($locale), $this->hour->label($locale));
+        }
+        if ($base === 'en') {
+            return sprintf('Hour %s, day %s, month %s, year %s', $this->hour->label($locale), $this->day->label($locale), $this->month->label($locale), $this->year->label($locale));
         }
 
-        return $this->terms->{$name};
+        return sprintf('Giờ %s, ngày %s, tháng %s, năm %s', $this->hour, $this->day, $this->month, $this->year);
     }
 
     /**
-     * Returns sexagenary terms formatted according to given format
-     *
-     * @param string $formatter
-     * @return string
+     * @return array{year: string, month: string, day: string, hour: string}
      */
-    public function format(string $formatter): string
+    public function jsonSerialize(): array
     {
-        return $this->formatter->format(
-            formatter: $formatter,
-            terms: $this->terms
-        );
+        return [
+            'year' => $this->year->label(),
+            'month' => $this->month->label(),
+            'day' => $this->day->label(),
+            'hour' => $this->hour->label(),
+        ];
     }
 }
