@@ -2,6 +2,18 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## [4.1.0] - Unreleased
+### Added
+- `SolarTermDate`: lịch tiết khí (can chi theo tiết) cho Tứ trụ, Lục Nhâm. Năm đổi ở Lập xuân, tháng đổi
+  ở mỗi tiết (tháng 1 Dần … tháng 12 Sửu), can chi năm/tháng/ngày/giờ, tiết của tháng, trung khí gần nhất,
+  tiết khí đang diễn ra, mốc đầu/cuối tháng, ngày thứ mấy trong tháng tiết.
+- `Enums\DayStart` (`Midnight`, `Hour23`): ngày của lịch tiết khí đổi lúc 00:00 hoặc 23:00.
+- `Enums\TermBoundary` (`Exact`, `StartOfDay`): tháng/năm đổi đúng giây giao tiết hoặc từ đầu ngày giao.
+- `SolarTerm::longitudeAt()`: kinh độ Mặt Trời biểu kiến tại một thời điểm (giữ phần lẻ giây).
+
+### Changed
+- Không đổi API 4.0. `LunarDate::sexagenary()` giữ nguyên quy ước âm lịch.
+
 ## [4.0.0] - 2026-12-18
 ### Changed
 - Viết lại toàn bộ. API mới gọn hơn: `LunarDate`, `LunarYear`, `LunarMonth`, `CalendarZone`, `Sexagenary`,
