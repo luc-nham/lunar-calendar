@@ -2,7 +2,7 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## [4.0.0] - Unreleased
+## [4.0.0] - 2026-12-18
 ### Changed
 - Viết lại toàn bộ. API mới gọn hơn: `LunarDate`, `LunarYear`, `LunarMonth`, `CalendarZone`, `Sexagenary`,
   enum `Stem`, `Branch`, `SolarTerm`. Xem [UPGRADE-4.0.md](./UPGRADE-4.0.md).
