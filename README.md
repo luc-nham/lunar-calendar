@@ -136,6 +136,44 @@ foreach (SolarTerm::forYear(2026) as $t) {           // 24 tiết trong năm, th
 
 Nhãn hỗ trợ `vi` (mặc định), `en`, `zh`: `SolarTerm::LapXuan->label('zh')` → `立春`.
 
+## Lịch tiết khí (can chi theo tiết)
+
+`SolarTermDate` (từ 4.1) là lịch của Tứ trụ, Lục Nhâm, Kỳ môn, tách hẳn khỏi can chi âm lịch ở trên:
+
+- năm đổi ở **Lập xuân** (không phải Tết);
+- tháng đổi ở mỗi **tiết** (Lập xuân, Kinh trập, Thanh minh, ...): tháng 1 là Dần (từ Lập xuân), ...,
+  tháng 11 là Tý (từ Đại tuyết), tháng 12 là Sửu (từ Tiểu hàn). Vì vậy 1–5/1 dương lịch vẫn thuộc
+  tháng Tý của năm trước;
+- ngày đổi lúc 00:00 hoặc 23:00 (`DayStart`);
+- tháng và năm đổi đúng giây giao tiết, hoặc từ đầu ngày giao tiết (`TermBoundary`).
+
+```php
+use LucNham\LunarCalendar\SolarTermDate;
+use LucNham\LunarCalendar\Enums\{DayStart, SolarTerm, TermBoundary};
+
+$d = SolarTermDate::fromGregorian('2026-02-04 03:30');   // Lập xuân 2026 lúc 03:01:58 +07:00
+$d->year; $d->month;                                     // 2026, 1
+echo $d->sexagenary()->describe();     // Giờ Bính Dần, ngày Kỷ Dậu, tháng Canh Dần, năm Bính Ngọ
+$d->sectionalTerm();                   // SolarTermMoment Lập xuân (tiết của tháng, giờ giao chính xác)
+$d->principalTerm();                   // SolarTermMoment Đại hàn (trung khí gần nhất đã bắt đầu)
+$d->solarTerm();                       // tiết khí (1 trong 24) đang diễn ra
+$d->monthStart(); $d->monthEnd();      // mốc đầu tháng này / tháng sau, theo TermBoundary
+$d->dayOfMonth();                      // 1 = ngày giao tiết
+$d->solarLongitude();                  // kinh độ Mặt Trời biểu kiến, độ
+
+// Ngày bắt đầu từ 23:00, tháng/năm đổi từ đầu ngày giao tiết:
+$d = SolarTermDate::fromGregorian('2026-02-03 23:30', termBoundary: TermBoundary::StartOfDay, dayStart: DayStart::Hour23);
+$d->year;                              // 2026: ngày giao Lập xuân bắt đầu lúc 23:00 ngày 03/02
+echo $d->sexagenary()->day;            // Kỷ Dậu (ngày 04/02)
+
+SolarTerm::longitudeAt('2026-02-04 03:01:58');   // ≈ 315.0
+```
+
+Đầu vào giống `LunarDate::fromGregorian()`: `DateTimeInterface`, `LunarDate`, timestamp hoặc chuỗi;
+chuỗi không kèm múi giờ đọc theo `$timezone` (mặc định `+07:00`). Năm và tháng (chế độ `Exact`) chỉ
+phụ thuộc thời điểm tuyệt đối; ngày, giờ và "đầu ngày" đọc theo giờ địa phương của múi giờ đó.
+Giờ Tý (23:00–00:59) luôn lấy can theo ngày hôm sau từ 23:00, ở cả hai chế độ `DayStart`.
+
 ## Múi giờ và hệ lịch
 
 Một ngày âm lịch là **tên gọi của một ngày dương**: 29/01/2025 là mùng 1 Tết dù bạn đang ở đâu.
@@ -205,7 +243,7 @@ Xem [UPGRADE-4.0.md](./UPGRADE-4.0.md).
 ## English summary
 
 ```php
-use LucNham\LunarCalendar\{LunarDate, LunarYear, CalendarZone};
+use LucNham\LunarCalendar\{LunarDate, LunarYear, CalendarZone, SolarTermDate};
 use LucNham\LunarCalendar\Enums\SolarTerm;
 
 $d = LunarDate::fromGregorian('2025-01-29');    // lunar 2025-01-01 (Vietnamese calendar)
@@ -214,6 +252,8 @@ $d = LunarDate::parse('2025-06+-01 10:30');
 $d->format('d/mL/Y'); $d->toDateTime(); $d->sexagenary()->describe('en');
 LunarYear::of(2025)->leapMonth();               // 6
 SolarTerm::forYear(2026);                       // 24 solar terms with their start instants
+SolarTermDate::fromGregorian('2026-02-04 03:30')->sexagenary(); // solar-term pillars: year from
+                                                // Lập xuân, month from each sectional term
 LunarDate::fromGregorian('2024-02-10', zone: CalendarZone::china());
 ```
 

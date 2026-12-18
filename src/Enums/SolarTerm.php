@@ -9,9 +9,9 @@ use DateTimeInterface;
 use DateTimeZone;
 use LucNham\LunarCalendar\Astronomy\JulianDay;
 use LucNham\LunarCalendar\Astronomy\Sun;
+use LucNham\LunarCalendar\Calendar\Instant;
 use LucNham\LunarCalendar\Calendar\Labels;
 use LucNham\LunarCalendar\CalendarZone;
-use LucNham\LunarCalendar\Exceptions\InvalidFormatException;
 use LucNham\LunarCalendar\LunarDate;
 use LucNham\LunarCalendar\SolarTermMoment;
 
@@ -97,18 +97,8 @@ enum SolarTerm: int
         DateTimeInterface|LunarDate|string|int $when = 'now',
         ?DateTimeZone $timezone = null,
     ): SolarTermMoment {
-        try {
-            $instant = match (true) {
-                $when instanceof LunarDate => $when->toDateTime(),
-                $when instanceof DateTimeInterface => $when,
-                is_int($when) => (new DateTimeImmutable('@' . $when))
-                    ->setTimezone($timezone ?? CalendarZone::default()->timezone()),
-                default => new DateTimeImmutable($when, $timezone ?? CalendarZone::default()->timezone()),
-            };
-        } catch (\Exception $e) {
-            throw new InvalidFormatException("Invalid date: \"{$when}\".", 0, $e);
-        }
-        $timezone ??= $instant->getTimezone();
+        $instant = Instant::from($when, $timezone);
+        $timezone = $instant->getTimezone();
 
         $ts = $instant->getTimestamp();
         $jd = JulianDay::fromUnix($ts);
@@ -134,6 +124,19 @@ enum SolarTerm: int
         }
 
         return new SolarTermMoment($term, (new DateTimeImmutable('@' . $startTs))->setTimezone($timezone));
+    }
+
+    /**
+     * Apparent geocentric longitude of the Sun, in degrees [0, 360), at a moment ('now' by default).
+     * Accepts the same inputs as at(); fractions of a second in a DateTimeInterface are kept.
+     *
+     *     SolarTerm::longitudeAt('2026-02-04 03:01:43');   // ~315.0 (Lập xuân)
+     */
+    public static function longitudeAt(
+        DateTimeInterface|LunarDate|string|int $when = 'now',
+        ?DateTimeZone $timezone = null,
+    ): float {
+        return Sun::apparentLongitudeUt(JulianDay::fromUnix(Instant::unix(Instant::from($when, $timezone))));
     }
 
     /**

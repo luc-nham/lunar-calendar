@@ -11,7 +11,8 @@ use LucNham\LunarCalendar\Enums\Stem;
 /**
  * Sexagenary (can chi) names of a lunar date's year, month, day and hour.
  *
- * Conventions: the year changes at Tết, the month at the start of the lunar month, the day at
+ * Conventions of LunarDate::sexagenary() (for the solar term calendar see SolarTermDate):
+ * the year changes at Tết, the month at the start of the lunar month, the day at
  * midnight. The hour of Tý runs 23:00-00:59; from 23:00 its stem already follows the next day.
  */
 final class Sexagenary implements \JsonSerializable
